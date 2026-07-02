@@ -1,4 +1,4 @@
-package com.alcamp.app
+package com.alcamp.flutter
 
 import io.flutter.embedding.android.FlutterActivity
 

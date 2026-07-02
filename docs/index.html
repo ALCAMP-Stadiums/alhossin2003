@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0f1a" />
+  <title>ملاعب • ALCAMP</title>
+  <style>
+    :root {
+      --bg: #0a0f1a;
+      --surface: #131a2a;
+      --surface-2: #1b2438;
+      --accent: #a3e635;
+      --accent-dark: #7fb519;
+      --text: #eef2f7;
+      --muted: #93a1b5;
+      --border: #23304a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+      padding-bottom: 90px;
+      min-height: 100vh;
+    }
+    header {
+      padding: 22px 18px 16px;
+      background: linear-gradient(160deg, #101827 0%, var(--bg) 100%);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: var(--accent); color: var(--bg);
+      display: grid; place-items: center; font-weight: 800; font-size: 22px;
+    }
+    .brand h1 { font-size: 20px; letter-spacing: .5px; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .status {
+      margin-top: 12px; font-size: 12.5px; padding: 8px 12px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .status b { color: var(--accent); }
+
+    main { padding: 18px; max-width: 720px; margin: 0 auto; }
+    h2 { font-size: 16px; margin: 22px 4px 12px; color: var(--text); }
+
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; transition: transform .12s ease, border-color .12s ease;
+    }
+    .card:active { transform: scale(.98); border-color: var(--accent); }
+    .card .pitch {
+      height: 92px; border-radius: 12px; margin-bottom: 10px; position: relative;
+      background: linear-gradient(135deg, #1f6f3a, #2e9e54);
+      overflow: hidden;
+    }
+    .card .pitch::before {
+      content: ""; position: absolute; inset: 10px; border: 2px solid rgba(255,255,255,.4);
+      border-radius: 6px;
+    }
+    .card .pitch::after {
+      content: ""; position: absolute; top: 10px; bottom: 10px; right: 50%;
+      width: 2px; background: rgba(255,255,255,.4);
+    }
+    .card h3 { font-size: 15px; }
+    .card .meta { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+    .price { color: var(--accent); font-weight: 700; font-size: 14px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 11px 14px; border: none; border-radius: 12px;
+      background: var(--accent); color: var(--bg); font-weight: 700; font-size: 14px;
+      cursor: pointer; margin-top: 8px;
+    }
+    .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn:active { filter: brightness(.92); }
+
+    .native-panel .row { display: flex; flex-direction: column; gap: 10px; }
+    .out {
+      margin-top: 12px; background: #0c1220; border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; font-size: 12.5px; color: var(--muted);
+      white-space: pre-wrap; word-break: break-word; min-height: 44px; direction: ltr; text-align: left;
+    }
+
+    nav.tabbar {
+      position: fixed; bottom: 0; right: 0; left: 0; height: 66px;
+      background: rgba(19,26,42,.96); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; align-items: center; backdrop-filter: blur(8px);
+    }
+    nav.tabbar a { color: var(--muted); text-decoration: none; font-size: 11px; text-align: center; }
+    nav.tabbar a .ico { font-size: 20px; display: block; }
+    nav.tabbar a.active { color: var(--accent); }
+    footer { text-align: center; color: var(--muted); font-size: 11px; padding: 24px 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">م</div>
+      <div>
+        <h1>ملاعب • ALCAMP</h1>
+        <p>احجز ملعبك في دقائق</p>
+      </div>
+    </div>
+    <div class="status" id="envStatus">جارٍ التحقق من البيئة…</div>
+  </header>
+
+  <main>
+    <h2>الملاعب المتاحة</h2>
+    <div class="grid" id="fields"></div>
+
+    <h2>تجربة جسر التطبيق (AlcampNative)</h2>
+    <div class="card native-panel">
+      <div class="row">
+        <button class="btn" onclick="testNotif()">📢 إرسال إشعار تجريبي</button>
+        <button class="btn secondary" onclick="testLastCall()">📞 قراءة آخر رقم مُتَّصل</button>
+        <button class="btn secondary" onclick="testTags()">🏷️ ضبط وسم المستخدم (role)</button>
+        <button class="btn secondary" onclick="testStatusBar()">🎨 تغيير لون شريط الحالة</button>
+      </div>
+      <div class="out" id="out">النتائج ستظهر هنا…</div>
+    </div>
+  </main>
+
+  <nav class="tabbar">
+    <a href="#" class="active"><span class="ico">🏟️</span>الملاعب</a>
+    <a href="#"><span class="ico">📅</span>حجوزاتي</a>
+    <a href="#"><span class="ico">👤</span>حسابي</a>
+  </nav>
+
+  <footer>مشروع ALCAMP المبني بـ Flutter — نسخة مبدئية مستقلة</footer>
+
+  <script>
+    // ---- Starter content ---------------------------------------------------
+    var FIELDS = [
+      { name: "ملعب النخبة", city: "الرياض", price: "120 ر.س / ساعة" },
+      { name: "ملعب الأبطال", city: "جدة", price: "100 ر.س / ساعة" },
+      { name: "ملعب القمة", city: "الدمام", price: "90 ر.س / ساعة" },
+      { name: "ملعب الصقور", city: "مكة", price: "110 ر.س / ساعة" }
+    ];
+    var grid = document.getElementById("fields");
+    FIELDS.forEach(function (f) {
+      var el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML =
+        '<div class="pitch"></div>' +
+        '<h3>' + f.name + '</h3>' +
+        '<div class="meta">' + f.city + '</div>' +
+        '<div class="price">' + f.price + '</div>' +
+        '<button class="btn" onclick="book(\'' + f.name + '\')">احجز الآن</button>';
+      grid.appendChild(el);
+    });
+
+    // ---- Native bridge helpers --------------------------------------------
+    var hasNative = !!(window.AlcampNative);
+    var out = document.getElementById("out");
+    function log(x) {
+      out.textContent = (typeof x === "string") ? x : JSON.stringify(x, null, 2);
+    }
+    (function () {
+      var s = document.getElementById("envStatus");
+      s.innerHTML = hasNative
+        ? 'أنت داخل التطبيق ✅ — جسر <b>AlcampNative</b> متاح.'
+        : 'أنت في المتصفح 🌐 — افتح عبر التطبيق لتفعيل الميزات الأصلية.';
+    })();
+
+    function book(name) {
+      if (hasNative && AlcampNative.sendOsNotif) {
+        AlcampNative.sendOsNotif({ headings: "تم الحجز", contents: "تم حجز " + name + " بنجاح" });
+      }
+      log("تم إرسال طلب حجز: " + name);
+    }
+
+    // Callbacks the native side invokes (same convention as the original app).
+    window._osCallback = function (res) { log("رد الإشعار:\n" + res); };
+    window._lastCallResult = function (num) { log("آخر رقم مُتَّصل: " + (num || "(غير متاح)")); };
+
+    function testNotif() {
+      if (!hasNative) return log("متاح داخل التطبيق فقط.");
+      AlcampNative.sendOsNotif({ headings: "ALCAMP", contents: "إشعار تجريبي من الموقع" });
+      log("تم استدعاء sendOsNotif…");
+    }
+    function testLastCall() {
+      if (!hasNative) return log("متاح داخل التطبيق فقط.");
+      AlcampNative.getLastCalledNumber();
+      log("تم استدعاء getLastCalledNumber…");
+    }
+    function testTags() {
+      if (!hasNative) return log("متاح داخل التطبيق فقط.");
+      AlcampNative.setUserTags({ role: "player", type: "member" });
+      log("تم ضبط الوسوم: role=player, type=member");
+    }
+    function testStatusBar() {
+      if (!hasNative) return log("متاح داخل التطبيق فقط.");
+      var colors = ["#0a0f1a", "#7fb519", "#1f6f3a", "#131a2a"];
+      var c = colors[Math.floor(Math.random() * colors.length)];
+      AlcampNative.setStatusBarColor(c);
+      log("تم تغيير لون شريط الحالة إلى " + c);
+    }
+  </script>
+</body>
+</html>

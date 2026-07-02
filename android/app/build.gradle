@@ -16,7 +16,7 @@ def flutterVersionCode = localProperties.getProperty("flutter.versionCode") ?: "
 def flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "1.49"
 
 android {
-    namespace = "com.alcamp.app"
+    namespace = "com.alcamp.flutter"
     compileSdk = 34
     ndkVersion = flutter.ndkVersion
 
@@ -30,7 +30,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.alcamp.app"
+        // Independent applicationId — coexists with the original com.alcamp.app.
+        applicationId = "com.alcamp.flutter"
         minSdk = 23
         targetSdk = 34
         versionCode = flutterVersionCode.toInteger()

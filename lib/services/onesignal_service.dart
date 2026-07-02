@@ -13,14 +13,17 @@ class OneSignalService {
   bool _initialized = false;
 
   /// Initialise the SDK once, early in app start-up.
+  ///
+  /// No-op until you configure your own [AppConfig.oneSignalAppId], so this
+  /// project never registers against the original app's OneSignal project.
   Future<void> init() async {
     if (_initialized) return;
+    if (!AppConfig.oneSignalEnabled) return;
     _initialized = true;
 
     OneSignal.Debug.setLogLevel(OSLogLevel.warn);
     OneSignal.initialize(AppConfig.oneSignalAppId);
 
-    // The original app requested notification permission at runtime.
     await OneSignal.Notifications.requestPermission(true);
   }
 

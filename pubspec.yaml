@@ -1,7 +1,7 @@
 name: alcamp
-description: "ALCAMP (ملاعب) — sports field booking app, rebuilt in Flutter."
+description: "ALCAMP (ملاعب) — sports field booking app, built in Flutter (independent project)."
 publish_to: "none"
-version: 1.49.0+14
+version: 1.0.0+1
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

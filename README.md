@@ -1,19 +1,29 @@
 # ALCAMP (ملاعب) — Flutter
 
-إعادة بناء تطبيق **ALCAMP** (حجز الملاعب) بلغة **Flutter**، مطابقًا للتطبيق الأصلي
-`com.alcamp.app` (الإصدار 1.49).
+تطبيق **ALCAMP** (حجز الملاعب) مبنيّ بلغة **Flutter** كـ **مشروع مستقل تماماً**.
 
-A Flutter rebuild of the original ALCAMP Android app. The original was a native
-(Kotlin) WebView shell around the ALCAMP web app, exposing a JavaScript bridge
-named `AlcampNative`, with OneSignal push notifications and call-log reading.
-This project reproduces that behaviour faithfully in Dart/Flutter.
+مستوحى من فكرة التطبيق الأصلي `com.alcamp.app` (غلاف WebView حول موقع، مع جسر
+`AlcampNative` وإشعارات OneSignal)، لكنه **لا يمسّ التطبيق الأصلي ولا يتعارض معه**:
+اسم حزمة مختلف، مشروع OneSignal خاص بك، وموقع/رابط مستقل.
+
+An independent Flutter project — its own `applicationId`, its own OneSignal app,
+and its own website. It does **not** touch or conflict with the original
+`com.alcamp.app`.
 
 ---
 
+## الاستقلال عن التطبيق الأصلي / Independence
+
+| العنصر | الأصلي | هذا المشروع |
+| --- | --- | --- |
+| `applicationId` | `com.alcamp.app` | **`com.alcamp.flutter`** (يتعايشان معاً) |
+| OneSignal App ID | `1493a9a5-…` | **خاص بك** (فارغ حتى تضعه — معطّل بأمان) |
+| الموقع / URL | `halzwbyta-alt.github.io/ALCAMP-/` | **`docs/`** في هذا المستودع عبر GitHub Pages |
+
 ## البنية / Architecture
 
-The app is a single WebView that loads the ALCAMP web app and injects a
-JavaScript bridge so the existing website works **without any modification**.
+WebView واحد يحمّل موقع المشروع ويحقن جسر JavaScript يتيح للموقع استدعاء ميزات
+النظام الأصلية.
 
 ```
 lib/
@@ -21,21 +31,22 @@ lib/
 ├── config/constants.dart         # URL, OneSignal id, colours, bridge name
 ├── screens/
 │   ├── splash_screen.dart        # Branded splash
-│   └── webview_screen.dart       # The main WebView (back nav, file upload,
+│   └── webview_screen.dart       # Main WebView (back nav, file upload,
 │                                  #   pull-to-refresh, external links, errors)
 ├── bridge/alcamp_bridge.dart     # The `AlcampNative` JS interface
 └── services/
-    ├── onesignal_service.dart    # Init, user tags (role/type)
+    ├── onesignal_service.dart    # Init (guarded), user tags (role/type)
     ├── notification_api.dart     # sendOsNotif → OneSignal REST API
     └── call_log_service.dart     # getLastCalledNumber (READ_CALL_LOG)
+
+docs/                             # الموقع المستقل (GitHub Pages)
+└── index.html                    # واجهة مبدئية + عرض حيّ لجسر AlcampNative
 ```
 
 ## جسر `AlcampNative` / JavaScript bridge
 
-The following methods are injected onto `window.AlcampNative`, matching the
-original native interface. Async results are delivered both via a returned
-Promise and via the original page callbacks (`window._osCallback`,
-`window._lastCallResult`):
+يُحقن على `window.AlcampNative`، والنتائج تُسلَّم عبر Promise وعبر نداءات الصفحة
+(`window._osCallback`, `window._lastCallResult`):
 
 | Method | Behaviour |
 | --- | --- |
@@ -48,13 +59,19 @@ Promise and via the original page callbacks (`window._osCallback`,
 | `getUserAgentString()` | Returns the WebView user agent |
 | `getSubscriptionId()` / `getNotifications()` | OneSignal subscription info |
 
-## القيم المستخرجة من التطبيق الأصلي / Values from the original APK
+## الموقع الجديد عبر GitHub Pages / The new website
 
-- **Web app URL:** `https://halzwbyta-alt.github.io/ALCAMP-/`
-- **OneSignal App ID:** `1493a9a5-ef28-49d5-a52b-1d0ef46c227f`
-- **Package / applicationId:** `com.alcamp.app`
-- **Version:** `1.49 (14)`
-- **Brand colours:** background `#0A0F1A`, accent `#A3E635`
+هذا المشروع يأتي بموقعه الخاص في مجلد `docs/`. لتفعيله والحصول على **رابط جديد
+مستقل**:
+
+1. ادفع الفرع ثم ادمجه في الفرع الافتراضي (`main`).
+2. في GitHub: **Settings → Pages → Build and deployment**.
+3. اختر **Source: Deploy from a branch**، ثم **Branch: `main` / `docs`**.
+4. سيصبح الرابط:  
+   `https://alcamp-stadiums.github.io/alhossin2003/`
+
+هذا هو الرابط المضبوط في `lib/config/constants.dart` (`AppConfig.siteUrl`).
+غيّره في مكان واحد إن أردت استضافة الموقع في مكان آخر.
 
 ## التشغيل / Build & run
 
@@ -64,22 +81,19 @@ flutter run                 # debug on a connected device
 flutter build apk --release # release APK
 ```
 
-### إعدادات مطلوبة / Required setup
+الناتج: `build/app/outputs/flutter-apk/app-release.apk`.
 
-1. **OneSignal push:** configure your FCM credentials in the OneSignal
-   dashboard for app id `1493a9a5-…`. No `google-services.json` is needed in the
-   app because the OneSignal SDK handles FCM registration.
-2. **Release signing:** `android/app/build.gradle` currently signs release
-   builds with the debug key so `flutter build apk` works immediately. Add your
-   own keystore (`android/key.properties`) before publishing to the Play Store.
-3. **REST notifications:** `sendOsNotif` posts to the OneSignal REST API. Do
-   **not** ship a OneSignal REST API key inside the client — prefer proxying the
-   call through your own backend by passing an `endpoint` in the payload. See
-   `lib/services/notification_api.dart`.
+### إعدادات اختيارية / Optional setup
 
-## ملاحظة حول الأذونات / Permissions note
+1. **إشعارات OneSignal:** أنشئ تطبيقاً جديداً على [onesignal.com](https://onesignal.com)،
+   وضع الـ App ID في `AppConfig.oneSignalAppId`. حتى تفعل ذلك، تعمل بقية ميزات
+   التطبيق بشكل طبيعي والإشعارات معطّلة بأمان.
+2. **توقيع الإصدار:** `android/app/build.gradle` يوقّع الإصدار بمفتاح debug ليعمل
+   `flutter build apk` مباشرة. استبدله بمفتاحك قبل النشر.
+3. **إشعارات REST:** لا تضع مفتاح OneSignal REST داخل التطبيق — مرّر `endpoint`
+   خاص بخادمك في الحمولة (انظر `lib/services/notification_api.dart`).
 
-The app requests `READ_CALL_LOG` because the web app can call
-`getLastCalledNumber()` to confirm a verification call was placed — this mirrors
-the original app. The permission is requested at runtime only when that feature
-is used.
+## ملاحظة الأذونات / Permissions
+
+يطلب التطبيق `READ_CALL_LOG` فقط عند استدعاء الموقع لـ `getLastCalledNumber()`
+(للتحقق من مكالمة). الإذن يُطلب وقت الاستخدام لا عند التثبيت.
