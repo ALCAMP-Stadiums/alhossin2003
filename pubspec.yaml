@@ -1,0 +1,33 @@
+name: alcamp
+description: "ALCAMP (ملاعب) — sports field booking app, rebuilt in Flutter."
+publish_to: "none"
+version: 1.49.0+14
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # WebView with full control over JS bridge, file chooser and settings.
+  flutter_inappwebview: ^6.1.5
+  # Push notifications + user tags (OneSignal), matching the original app.
+  onesignal_flutter: ^5.3.4
+  # Runtime permissions (notifications, phone/call log).
+  permission_handler: ^11.3.1
+  # Reading the last dialled number from the call log (Android only).
+  call_log: ^5.0.1
+  # HTTP client for the OneSignal REST notification call.
+  http: ^1.2.2
+  # Opening external links (tel:, mailto:, whatsapp, foreign https).
+  url_launcher: ^6.3.1
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
