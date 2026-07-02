@@ -39,9 +39,16 @@ lib/
     ├── notification_api.dart     # sendOsNotif → OneSignal REST API
     └── call_log_service.dart     # getLastCalledNumber (READ_CALL_LOG)
 
-docs/                             # الموقع المستقل (GitHub Pages)
-└── index.html                    # واجهة مبدئية + عرض حيّ لجسر AlcampNative
+docs/                             # واجهة تطبيق Alcamp (GitHub Pages)
+├── index.html                    # تطبيق Alcamp الكامل (SPA، Supabase، RTL)
+├── manifest.json                 # إعدادات PWA
+├── icon-192.png / icon-512.png   # أيقونات التطبيق
+└── .nojekyll
 ```
+
+> الواجهة في `docs/` هي واجهة تطبيق Alcamp الفعلية (تطبيق صفحة واحدة يعتمد على
+> Supabase)، منسوخة هنا ليكون المشروع مستقلاً بذاته. التطبيق الأصلي كان أساساً
+> غلاف WebView حول هذه الواجهة، وهذا المشروع يعيد نفس الشيء بـ Flutter.
 
 ## جسر `AlcampNative` / JavaScript bridge
 
@@ -58,6 +65,7 @@ docs/                             # الموقع المستقل (GitHub Pages)
 | `setStatusBarColor("#RRGGBB")` | Changes the status-bar colour |
 | `getUserAgentString()` | Returns the WebView user agent |
 | `getSubscriptionId()` / `getNotifications()` | OneSignal subscription info |
+| `exitApp()` | Closes the app |
 
 ## الموقع الجديد عبر GitHub Pages / The new website
 

@@ -47,7 +47,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const SizedBox(height: 20),
             const Text(
-              'ملاعب • ALCAMP',
+              'Alcamp — حجز الملاعب',
               textDirection: TextDirection.rtl,
               style: TextStyle(
                 color: Color(AppConfig.accentColor),

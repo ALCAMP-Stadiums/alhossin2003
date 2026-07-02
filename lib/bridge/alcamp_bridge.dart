@@ -66,6 +66,13 @@ class AlcampBridge {
       callback: (_) => {'subscriptionId': OneSignalService.instance.subscriptionId},
     );
     controller.addJavaScriptHandler(
+      handlerName: 'exitApp',
+      callback: (_) {
+        SystemNavigator.pop();
+        return null;
+      },
+    );
+    controller.addJavaScriptHandler(
       handlerName: 'log',
       callback: (args) {
         debugPrint('[AlcampNative.log] ${args.join(' ')}');
@@ -218,6 +225,9 @@ class AlcampBridge {
     // OneSignal subscription info.
     getSubscriptionId: function () { return call('getSubscriptionId'); },
     getNotifications: function () { return call('getNotifications'); },
+
+    // Close the app.
+    exitApp: function () { return call('exitApp'); },
 
     log: function () {
       return call('log', Array.prototype.slice.call(arguments).join(' '));

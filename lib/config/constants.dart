@@ -8,8 +8,9 @@ class AppConfig {
 
   /// The web application this shell loads.
   ///
-  /// This project ships its own starter site under `docs/`, published via
-  /// GitHub Pages. Change this to your own URL at any time.
+  /// A copy of the Alcamp web app is served from `docs/` in this repository via
+  /// GitHub Pages, so this project is self-contained and independent of the
+  /// original deployment. Change this to your own URL at any time.
   static const String siteUrl = 'https://alcamp-stadiums.github.io/alhossin2003/';
 
   /// Host allowed to run inside the in-app WebView. Anything else (tel:,
@@ -31,9 +32,10 @@ class AppConfig {
   static const String oneSignalNotificationsApi =
       'https://onesignal.com/api/v1/notifications';
 
-  /// Brand colours taken from the original theme / launcher icon.
+  /// Brand colours taken from the original web app theme (manifest theme_color
+  /// #16a34a on background #0a0f1a).
   static const int backgroundColor = 0xFF0A0F1A; // dark navy background
-  static const int accentColor = 0xFFA3E635; // lime-green brand accent
+  static const int accentColor = 0xFF16A34A; // green brand accent
 
   /// Name of the JavaScript object injected into the page so a web app can call
   /// native features (kept identical to the original bridge name for
