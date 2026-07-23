@@ -648,25 +648,17 @@ function wipe(){if(!confirm('سيتم حذف كل المنتجات والمشت�
 function toggleTheme(){document.body.classList.toggle('light');const l=document.body.classList.contains('light');
   localStorage.setItem('mahzani_theme',l?'light':'dark');document.getElementById('themeIcon').className='fas '+(l?'fa-moon':'fa-sun');}
 
-/* Demo seed on first run */
-function seed(){
-  if(DB.products.length||DB.marketers.length||localStorage.getItem('mahzani_seeded'))return;
-  localStorage.setItem('mahzani_seeded','1');
-  const p1={id:uid(),name:'شامبو 500مل',sku:'SH500',cost:20,mprice:28,sprice:35,min:10};
-  const p2={id:uid(),name:'صابون سائل 1لتر',sku:'SP1000',cost:15,mprice:22,sprice:30,min:8};
-  DB.products.push(p1,p2);
-  const m1={id:uid(),name:'أحمد المسوّق',phone:'0100000000',note:'القاهرة'};
-  DB.marketers.push(m1);
-  DB.purchases.push({id:uid(),productId:p1.id,qty:100,unitCost:20,date:todayISO(),note:'دفعة أولى',createdAt:Date.now()-3000});
-  DB.purchases.push({id:uid(),productId:p2.id,qty:60,unitCost:15,date:todayISO(),note:'',createdAt:Date.now()-2000});
-  DB.distributions.push({id:uid(),marketerId:m1.id,items:[{productId:p1.id,qty:20,price:28}],total:560,paid:300,date:todayISO(),createdAt:Date.now()-1000});
-  save();
-}
-
 /* Init */
 load();
+/* One-time cleanup: remove any demo data that an earlier version added,
+   without touching real data the user may enter afterwards. */
+if(localStorage.getItem('mahzani_seeded')&&!localStorage.getItem('mahzani_clean')){
+  localStorage.setItem('mahzani_clean','1');
+  localStorage.removeItem('mahzani_seeded');
+  DB={products:[],purchases:[],distributions:[],marketers:[],settings:DB.settings||{currency:'ج.م'}};
+  save();
+}
 if(localStorage.getItem('mahzani_theme')==='light'){document.body.classList.add('light');document.getElementById('themeIcon').className='fas fa-moon';}
-seed();
 document.getElementById('fab').style.display='none';
 render();
 </script>
