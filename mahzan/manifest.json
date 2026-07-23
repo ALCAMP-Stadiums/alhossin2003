@@ -1,0 +1,11 @@
+{
+  "name": "مخزني — إدارة المخزن والتوزيع",
+  "short_name": "مخزني",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#16a34a",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": []
+}
