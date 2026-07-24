@@ -253,7 +253,10 @@ function toast(msg,icon='fa-check-circle'){const t=document.getElementById('toas
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const prod=id=>DB.products.find(p=>p.id===id);
 const mkt=id=>DB.marketers.find(m=>m.id===id);
-function stockOf(id){let s=0;DB.purchases.forEach(p=>{if(p.productId===id)s+=p.qty;});DB.distributions.forEach(d=>d.items.forEach(it=>{if(it.productId===id)s-=it.qty;}));return s;}
+function stockOf(id){let s=0;
+  DB.purchases.forEach(p=>{(p.items||[]).forEach(it=>{if(it.productId===id)s+=it.qty;});});
+  DB.distributions.forEach(d=>d.items.forEach(it=>{if(it.productId===id)s-=it.qty;}));
+  return s;}
 function avatarColor(str){const c=['b-g','b-b','b-a','b-p','b-t','b-r'];let h=0;for(const ch of String(str))h=ch.charCodeAt(0)+((h<<5)-h);return c[Math.abs(h)%c.length];}
 function marketerOwed(id){let owed=0;DB.distributions.forEach(d=>{if(d.marketerId===id){owed+=d.total-(d.paid||0);}});return owed;}
 
@@ -317,12 +320,14 @@ function renderHome(){
   DB.distributions.forEach(d=>evs.push({t:'dist',date:d.date,ref:d}));
   evs.sort((a,b)=>(b.ref.createdAt||b.date)<(a.ref.createdAt||a.date)?-1:1);
   document.getElementById('recentList').innerHTML = evs.length? evs.slice(0,6).map(e=>{
-    if(e.t==='buy'){const p=prod(e.ref.productId);
+    if(e.t==='buy'){const items=(e.ref.items||[]);const q=items.reduce((s,i)=>s+i.qty,0);
+      const first=items[0]?prod(items[0].productId):null;
+      const label=items.length>1?`فاتورة شراء (${items.length} أصناف)`:`شراء: ${esc(first?first.name:'—')}`;
       return `<div class="card"><div class="row">
         <div class="avatar b-b"><i class="fas fa-industry"></i></div>
-        <div class="grow"><div class="nm">شراء: ${esc(p?p.name:'—')}</div>
-        <div class="meta">${money(e.ref.qty)} وحدة • ${fmtDate(e.date)}</div></div>
-        <span class="pill stock-ok">+${money(e.ref.qty)}</span></div></div>`;
+        <div class="grow"><div class="nm">${label}</div>
+        <div class="meta">${money(q)} وحدة • ${fmtDate(e.date)}</div></div>
+        <span class="pill stock-ok">+${money(q)}</span></div></div>`;
     } else {const m=mkt(e.ref.marketerId);const q=e.ref.items.reduce((s,i)=>s+i.qty,0);
       return `<div class="card"><div class="row">
         <div class="avatar b-p"><i class="fas fa-truck"></i></div>
@@ -375,20 +380,24 @@ function delProduct(id){
 /* ---- Purchases ---- */
 function renderBuy(){
   const el=document.getElementById('buyList');
-  if(!DB.purchases.length){el.innerHTML=empty('fa-industry','لا مشتريات بعد','سجّل شراء بضاعة من المصنع بالزر +');return;}
+  if(!DB.purchases.length){el.innerHTML=empty('fa-industry','لا مشتريات بعد','سجّل فاتورة شراء من المصنع بالزر +');return;}
   const c=CUR();
   const list=DB.purchases.slice().sort((a,b)=>(b.createdAt||b.date)<(a.createdAt||a.date)?-1:1);
-  el.innerHTML=list.map(p=>{const pr=prod(p.productId);
+  el.innerHTML=list.map(p=>{
+    const items=(p.items||[]);
+    const total=p.total!=null?p.total:items.reduce((s,it)=>s+it.qty*it.unitCost,0);
+    const rows=items.map(it=>{const pr=prod(it.productId);
+      return `<div class="kv"><span class="k">${esc(pr?pr.name:'منتج محذوف')} ×${money(it.qty)}</span><span>${money(it.qty*it.unitCost)} ${c}</span></div>`;}).join('');
     return `<div class="card"><div class="row">
       <div class="avatar b-b"><i class="fas fa-industry"></i></div>
-      <div class="grow"><div class="nm">${esc(pr?pr.name:'منتج محذوف')}</div>
-        <div class="meta">${fmtDate(p.date)}${p.note?(' • '+esc(p.note)):''}</div></div>
+      <div class="grow"><div class="nm">فاتورة شراء</div>
+        <div class="meta">${fmtDate(p.date)} • ${items.length} صنف${p.note?(' • '+esc(p.note)):''}</div></div>
       <div class="miniact"><button class="del" onclick="delPurchase('${p.id}')"><i class="fas fa-trash"></i></button></div>
     </div>
     <div class="hr"></div>
-    <div class="kv"><span class="k">الكمية</span><span>${money(p.qty)} وحدة</span></div>
-    <div class="kv"><span class="k">سعر الوحدة</span><span>${money(p.unitCost)} ${c}</span></div>
-    <div class="kv big"><span class="k">الإجمالي</span><span class="v">${money(p.qty*p.unitCost)} ${c}</span></div>
+    ${rows}
+    <div class="hr"></div>
+    <div class="kv big"><span class="k">إجمالي الفاتورة</span><span class="v">${money(total)} ${c}</span></div>
     </div>`;}).join('');
 }
 function delPurchase(id){if(!confirm('حذف عملية الشراء؟ سيقل المخزون بمقدار الكمية.'))return;DB.purchases=DB.purchases.filter(p=>p.id!==id);save();render();toast('تم حذف الشراء','fa-trash');}
@@ -482,37 +491,53 @@ function saveProduct(id){
   save();closeModal();render();toast(id?'تم تحديث المنتج':'تمت إضافة المنتج');
 }
 
-/* Purchase form */
+/* Purchase form (multi-item invoice) */
+let buyItems=[];
 function openPurchase(){
   if(!DB.products.length)return alert('أضف منتجاً أولاً من قسم المنتجات.');
-  const opts=DB.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  buyItems=[];
   openModal(`
-    <h3><i class="fas fa-cart-plus"></i> شراء بضاعة من المصنع</h3>
-    <div class="field"><label class="fl">المنتج *</label><select id="b_prod" onchange="fillCost()">${opts}</select></div>
-    <div class="field"><label class="fl">الكمية *</label><input class="inp" type="number" inputmode="numeric" id="b_qty" placeholder="0" oninput="calcBuy()"></div>
-    <div class="field"><label class="fl">سعر شراء الوحدة *</label><input class="inp" type="number" inputmode="decimal" id="b_cost" placeholder="0" oninput="calcBuy()"></div>
+    <h3><i class="fas fa-cart-plus"></i> فاتورة شراء من المصنع</h3>
     <div class="field"><label class="fl">التاريخ</label><input class="inp" type="date" id="b_date" value="${todayISO()}"></div>
     <div class="field"><label class="fl">ملاحظة (اختياري)</label><input class="inp" id="b_note" placeholder="رقم الفاتورة، المورّد…"></div>
-    <div class="card" style="background:var(--bg2)"><div class="kv big"><span class="k">الإجمالي</span><span class="v" id="b_total">0 ${CUR()}</span></div></div>
-    <label style="display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;margin:6px 2px 14px;cursor:pointer">
-      <input type="checkbox" id="b_updcost" checked style="width:18px;height:18px;accent-color:var(--g)"> تحديث سعر تكلفة المنتج بهذا السعر</label>
-    <button class="btn" onclick="savePurchase()"><i class="fas fa-check"></i> تسجيل الشراء</button>
+    <label class="fl">الأصناف</label>
+    <div id="b_items"></div>
+    <button class="btn sec sm" style="width:100%;margin-bottom:12px" onclick="addBuyItem()"><i class="fas fa-plus"></i> إضافة صنف</button>
+    <div class="card" style="background:var(--bg2)"><div class="kv big"><span class="k">إجمالي الفاتورة</span><span class="v" id="b_total">0 ${CUR()}</span></div></div>
+    <label style="display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;margin:8px 2px 14px;cursor:pointer">
+      <input type="checkbox" id="b_updcost" checked style="width:18px;height:18px;accent-color:var(--g)"> تحديث سعر تكلفة كل منتج بسعر الشراء</label>
+    <button class="btn" onclick="savePurchase()"><i class="fas fa-check"></i> تسجيل الفاتورة</button>
   `);
-  fillCost();
+  addBuyItem();
 }
-function fillCost(){const p=prod(document.getElementById('b_prod').value);if(p&&document.getElementById('b_cost'))document.getElementById('b_cost').value=p.cost||'';calcBuy();}
-function calcBuy(){const q=parseFloat(document.getElementById('b_qty').value)||0;const c=parseFloat(document.getElementById('b_cost').value)||0;document.getElementById('b_total').textContent=money(q*c)+' '+CUR();}
+function addBuyItem(){const p=DB.products[0];buyItems.push({productId:p.id,qty:1,unitCost:p.cost||0});renderBuyItems();}
+function removeBuyItem(i){buyItems.splice(i,1);renderBuyItems();}
+function renderBuyItems(){
+  const c=CUR();
+  document.getElementById('b_items').innerHTML=buyItems.map((it,i)=>{
+    const opts=DB.products.map(p=>`<option value="${p.id}" ${p.id===it.productId?'selected':''}>${esc(p.name)}</option>`).join('');
+    return `<div class="lineitem">
+      <div class="field" style="margin-bottom:8px"><select onchange="setBuyItemProd(${i},this.value)">${opts}</select></div>
+      <div class="row" style="gap:8px">
+        <div style="flex:1"><label class="fl">الكمية</label><input class="inp" type="number" inputmode="numeric" value="${it.qty}" oninput="setBuyItem(${i},'qty',this.value)"></div>
+        <div style="flex:1"><label class="fl">سعر الشراء</label><input class="inp" type="number" inputmode="decimal" value="${it.unitCost}" oninput="setBuyItem(${i},'unitCost',this.value)"></div>
+        <button class="del" style="align-self:flex-end;width:44px;height:44px;border-radius:11px;border:1px solid var(--bdr);background:var(--bg1);color:var(--red);cursor:pointer" onclick="removeBuyItem(${i})"><i class="fas fa-trash"></i></button>
+      </div>
+      <div class="kv" style="padding-top:8px"><span class="k">إجمالي الصنف</span><span>${money(it.qty*it.unitCost)} ${c}</span></div>
+    </div>`;}).join('');
+  calcBuy();
+}
+function setBuyItemProd(i,pid){buyItems[i].productId=pid;const p=prod(pid);buyItems[i].unitCost=p?(p.cost||0):0;renderBuyItems();}
+function setBuyItem(i,k,v){buyItems[i][k]=parseFloat(v)||0;calcBuy();}
+function calcBuy(){let t=0;buyItems.forEach(it=>t+=it.qty*it.unitCost);document.getElementById('b_total').textContent=money(t)+' '+CUR();}
 function savePurchase(){
-  const productId=document.getElementById('b_prod').value;
-  const qty=parseFloat(document.getElementById('b_qty').value);
-  const unitCost=parseFloat(document.getElementById('b_cost').value);
-  if(!productId)return toast('اختر منتجاً','fa-circle-exclamation');
-  if(!(qty>0))return toast('أدخل كمية صحيحة','fa-circle-exclamation');
-  if(isNaN(unitCost)||unitCost<0)return toast('أدخل سعر شراء صحيح','fa-circle-exclamation');
-  DB.purchases.push({id:uid(),productId,qty,unitCost,date:document.getElementById('b_date').value||todayISO(),
+  const items=buyItems.filter(it=>it.qty>0).map(it=>({productId:it.productId,qty:it.qty,unitCost:it.unitCost}));
+  if(!items.length)return toast('أضف صنفاً واحداً على الأقل','fa-circle-exclamation');
+  const total=items.reduce((s,it)=>s+it.qty*it.unitCost,0);
+  DB.purchases.push({id:uid(),items,total,date:document.getElementById('b_date').value||todayISO(),
     note:document.getElementById('b_note').value.trim(),createdAt:Date.now()});
-  if(document.getElementById('b_updcost').checked){const p=prod(productId);if(p)p.cost=unitCost;}
-  save();closeModal();render();toast('تم تسجيل الشراء وزيادة المخزون');
+  if(document.getElementById('b_updcost').checked){items.forEach(it=>{const p=prod(it.productId);if(p)p.cost=it.unitCost;});}
+  save();closeModal();render();toast('تم تسجيل الفاتورة وزيادة المخزون');
 }
 
 /* Distribution form */
@@ -686,6 +711,21 @@ if(localStorage.getItem('mahzani_seeded')&&!localStorage.getItem('mahzani_clean'
   localStorage.setItem('mahzani_clean','1');
   localStorage.removeItem('mahzani_seeded');
   DB={products:[],purchases:[],distributions:[],marketers:[],settings:DB.settings||{currency:'ج.م'}};
+  save();
+}
+/* Migrate old single-item purchases to the multi-item invoice format */
+(function(){let m=false;DB.purchases.forEach(p=>{if(!p.items&&p.productId){
+  p.items=[{productId:p.productId,qty:p.qty,unitCost:p.unitCost}];p.total=(p.qty||0)*(p.unitCost||0);
+  delete p.productId;delete p.qty;delete p.unitCost;m=true;}});if(m)save();})();
+/* One-time import of the goods list from the user's invoice
+   [name, cost(الشراء), marketerPrice(بشير بيع), sellPrice(البيع)] */
+if(!localStorage.getItem('mahzani_goods_v1')){
+  localStorage.setItem('mahzani_goods_v1','1');
+  [['بريوش قطعة',40,43.5,46],['بريوش دينار',34,41,45],['كيك عادي',40,44,46],['كيك فراولة',41,44,46],
+   ['كيك شكلاطة',36,39,41],['توست صغير',4,4.5,5],['توست كبير',5,5.5,6],['توست شعير',5,5.5,6],
+   ['بريوش زبدة',5,5.5,6],['كيك براون',37,45,47],['كيك كروستا',39,48,50],['كيك بلونديز',37,45,47]]
+  .forEach(g=>{if(!DB.products.some(p=>p.name===g[0]))
+    DB.products.push({id:uid(),name:g[0],sku:'',cost:g[1],mprice:g[2],sprice:g[3],min:5});});
   save();
 }
 if(localStorage.getItem('mahzani_theme')==='light'){document.body.classList.add('light');document.getElementById('themeIcon').className='fas fa-moon';}
