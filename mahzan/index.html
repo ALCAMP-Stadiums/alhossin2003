@@ -353,10 +353,11 @@ function renderProducts(){
       <div class="row">
         <div class="avatar ${avatarColor(p.name)}">${esc(p.name[0]||'؟')}</div>
         <div class="grow"><div class="nm">${esc(p.name)}</div>
-          <div class="meta">${p.sku?('كود: '+esc(p.sku)+' • '):''}المخزون:</div></div>
+          <div class="meta">${p.sku?('كود: '+esc(p.sku)):'منتج'}</div></div>
         <span class="pill ${st}">${s<=0?'نفذ':money(s)+' وحدة'}</span>
       </div>
       <div class="hr"></div>
+      <div class="kv"><span class="k">الكمية المتاحة</span><span style="color:${s<=0?'var(--red)':(s<=(p.min||0)?'var(--amber)':'var(--neon)')};font-weight:900">${money(s)} وحدة</span></div>
       <div class="kv"><span class="k">سعر التكلفة (من المصنع)</span><span>${money(p.cost)} ${c}</span></div>
       <div class="kv"><span class="k">سعر المسوّق (بيعك له)</span><span style="color:var(--neon)">${money(p.mprice)} ${c}</span></div>
       <div class="kv"><span class="k">سعر بيع المسوّق (للزبون)</span><span>${money(p.sprice)} ${c}</span></div>
