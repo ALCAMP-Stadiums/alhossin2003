@@ -141,11 +141,12 @@ label.fl{display:block;font-size:12px;font-weight:800;color:var(--txs);margin:0 
 .searchbar input{padding-right:38px;}
 
 /* toast */
-#toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%) translateY(70px);
+#toast{position:fixed;bottom:120px;left:50%;transform:translateX(-50%) translateY(70px);
   background:var(--bg3);border:1px solid var(--bdr2);color:var(--tx);padding:11px 20px;border-radius:14px;
-  font-size:13px;font-weight:800;z-index:9999;transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+  font-size:13px;font-weight:800;z-index:9999;opacity:0;visibility:hidden;pointer-events:none;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s ease,visibility .25s ease;
   box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;align-items:center;gap:8px;max-width:90%;}
-#toast.on{transform:translateX(-50%) translateY(0);}
+#toast.on{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible;}
 #toast i{color:var(--neon);}
 
 /* distribution line item */
