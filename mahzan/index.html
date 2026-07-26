@@ -729,6 +729,13 @@ if(!localStorage.getItem('mahzani_goods_v1')){
     DB.products.push({id:uid(),name:g[0],sku:'',cost:g[1],mprice:g[2],sprice:g[3],min:5});});
   save();
 }
+/* One-time import of the two marketers from the user's invoice */
+if(!localStorage.getItem('mahzani_mkts_v1')){
+  localStorage.setItem('mahzani_mkts_v1','1');
+  ['بشير','الحسين'].forEach(n=>{if(!DB.marketers.some(m=>m.name===n))
+    DB.marketers.push({id:uid(),name:n,phone:'',note:''});});
+  save();
+}
 if(localStorage.getItem('mahzani_theme')==='light'){document.body.classList.add('light');document.getElementById('themeIcon').className='fas fa-moon';}
 document.getElementById('fab').style.display='none';
 render();
