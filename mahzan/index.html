@@ -250,7 +250,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const todayISO=()=>new Date().toISOString().slice(0,10);
 const fmtDate=d=>{try{return new Date(d).toLocaleDateString('ar-EG',{day:'numeric',month:'short',year:'numeric'});}catch(e){return d;}};
 
-let DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:{currency:'ج.م'}};
+let DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],mktLedger:[],settings:{currency:'ج.م'}};
 function load(){try{const s=localStorage.getItem(DB_KEY);if(s)DB=Object.assign(DB,JSON.parse(s));}catch(e){}}
 function save(){localStorage.setItem(DB_KEY,JSON.stringify(DB));}
 const CUR=()=>DB.settings.currency||'ج.م';
@@ -265,7 +265,8 @@ function stockOf(id){let s=0;
   DB.distributions.forEach(d=>d.items.forEach(it=>{if(it.productId===id)s-=it.qty;}));
   return s;}
 function avatarColor(str){const c=['b-g','b-b','b-a','b-p','b-t','b-r'];let h=0;for(const ch of String(str))h=ch.charCodeAt(0)+((h<<5)-h);return c[Math.abs(h)%c.length];}
-function marketerOwed(id){let owed=0;DB.distributions.forEach(d=>{if(d.marketerId===id){owed+=d.total-(d.paid||0);}});return owed;}
+function marketerPaidExtra(id){let x=0;DB.mktLedger.forEach(e=>{if(e.marketerId===id)x+=e.amount;});return x;}
+function marketerOwed(id){let owed=0;DB.distributions.forEach(d=>{if(d.marketerId===id){owed+=d.total-(d.paid||0);}});return owed-marketerPaidExtra(id);}
 const shop=id=>DB.shops.find(s=>s.id===id);
 function shopBalance(id){let b=0;DB.ledger.forEach(e=>{if(e.shopId===id)b+=(e.type==='debit'?e.amount:-e.amount);});return b;}
 
@@ -463,13 +464,105 @@ function renderMarketers(){
     </div>
     <div class="hr"></div>
     <div class="kv"><span class="k">إجمالي المشتريات منك</span><span>${money(bought)} ${c}</span></div>
-    <div class="kv"><span class="k">الدين الحالي</span><span style="color:${owed>0?'var(--amber)':'var(--neon)'}">${money(owed)} ${c}</span></div>
+    <div class="kv big"><span class="k">الدين الحالي</span><span class="v" style="color:${owed>0?'var(--amber)':'var(--neon)'}">${money(owed)} ${c}</span></div>
+    <div class="grid2" style="margin-top:11px">
+      <button class="btn sm" style="width:100%" onclick="openMktPay('${m.id}')"><i class="fas fa-money-bill-wave"></i> تسديد دفعة</button>
+      <button class="btn sec sm" style="width:100%" onclick="openMktStatement('${m.id}')"><i class="fas fa-file-invoice"></i> كشف الحساب</button>
+    </div>
     </div>`;}).join('');
 }
 function delMarketer(id){
   if(DB.distributions.some(d=>d.marketerId===id)){alert('لا يمكن حذف مسوّق له عمليات توزيع. احذف توزيعاته أولاً.');return;}
   if(!confirm('حذف هذا المسوّق؟'))return;
   DB.marketers=DB.marketers.filter(m=>m.id!==id);save();render();toast('تم حذف المسوّق','fa-trash');
+}
+/* Marketer account statement (distributions = debit, payments/transfers = credit) */
+function openMktStatement(id){
+  const m=mkt(id);if(!m)return;const c=CUR();
+  const evs=[];
+  DB.distributions.filter(d=>d.marketerId===id).forEach(d=>evs.push({t:'dist',ref:d}));
+  DB.mktLedger.filter(e=>e.marketerId===id).forEach(e=>evs.push({t:e.type,ref:e}));
+  evs.sort((a,b)=>((a.ref.createdAt||0)-(b.ref.createdAt||0)));
+  let run=0;
+  const rows=evs.map(ev=>{
+    if(ev.t==='dist'){const d=ev.ref;const net=d.total-(d.paid||0);run+=net;
+      return `<div class="lineitem"><div class="row">
+        <div class="grow"><div class="nm" style="font-size:13px">توزيع بضاعة${d.paid?` (مدفوع منه ${money(d.paid)})`:''}</div>
+          <div class="meta">${fmtDate(d.date)} • الرصيد: ${money(run)} ${c}</div></div>
+        <span class="pill stock-out">+${money(net)}</span></div></div>`;}
+    const e=ev.ref;run-=e.amount;const tr=ev.t==='transfer';const sh=tr?shop(e.shopId):null;
+    return `<div class="lineitem"><div class="row">
+      <div class="grow"><div class="nm" style="font-size:13px">${tr?('تحويل دين إلى محل: '+esc(sh?sh.name:'—')):'دفعة'}${e.note?(' — '+esc(e.note)):''}</div>
+        <div class="meta">${fmtDate(e.date)} • الرصيد: ${money(run)} ${c}</div></div>
+      <span class="pill stock-ok">−${money(e.amount)}</span>
+      <button class="del" style="width:32px;height:32px;border-radius:8px;border:1px solid var(--bdr);background:var(--bg1);color:var(--red);cursor:pointer;margin-inline-start:6px" onclick="delMktLedger('${e.id}','${id}')"><i class="fas fa-trash"></i></button>
+    </div></div>`;}).reverse().join('');
+  const owed=marketerOwed(id);
+  openModal(`
+    <h3><i class="fas fa-file-invoice"></i> كشف حساب: ${esc(m.name)}</h3>
+    <div class="card" style="background:var(--bg2)"><div class="kv big"><span class="k">الدين الحالي</span><span class="v" style="color:${owed>0?'var(--amber)':'var(--neon)'}">${money(owed)} ${c}</span></div></div>
+    <div class="grid2" style="margin:12px 0">
+      <button class="btn" onclick="openMktPay('${id}')"><i class="fas fa-money-bill-wave"></i> تسديد دفعة</button>
+      <button class="btn sec" onclick="openMktTransfer('${id}')"><i class="fas fa-right-left"></i> تحويل دين لمحل</button>
+    </div>
+    <label class="fl">الحركات (الأحدث أولاً)</label>
+    ${rows||`<div class="empty" style="padding:22px"><i class="fas fa-inbox"></i><p>لا حركات بعد</p></div>`}
+  `);
+}
+function openMktPay(id){
+  const m=mkt(id);if(!m)return;const owed=marketerOwed(id);
+  openModal(`
+    <h3><i class="fas fa-money-bill-wave"></i> تسديد دفعة — ${esc(m.name)}</h3>
+    <div class="card" style="background:var(--bg2)"><div class="kv big"><span class="k">الدين الحالي</span><span class="v">${money(owed)} ${CUR()}</span></div></div>
+    <div class="field" style="margin-top:12px"><label class="fl">المبلغ المدفوع *</label><input class="inp" type="number" inputmode="decimal" id="mp_amt" value="${owed>0?owed:''}" placeholder="0"></div>
+    <div class="field"><label class="fl">التاريخ</label><input class="inp" type="date" id="mp_date" value="${todayISO()}"></div>
+    <div class="field"><label class="fl">ملاحظة (اختياري)</label><input class="inp" id="mp_note" placeholder="نقداً، تحويل…"></div>
+    <button class="btn" onclick="saveMktPay('${id}')"><i class="fas fa-check"></i> تسجيل الدفعة</button>
+  `);
+}
+function saveMktPay(id){
+  const amt=parseFloat(document.getElementById('mp_amt').value);
+  if(!(amt>0))return toast('أدخل مبلغاً صحيحاً','fa-circle-exclamation');
+  DB.mktLedger.push({id:uid(),marketerId:id,type:'payment',amount:amt,date:document.getElementById('mp_date').value||todayISO(),
+    note:document.getElementById('mp_note').value.trim(),createdAt:Date.now()});
+  save();closeModal();render();toast('تم تسجيل الدفعة');
+}
+function openMktTransfer(id){
+  const m=mkt(id);if(!m)return;
+  const opts=DB.shops.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  openModal(`
+    <h3><i class="fas fa-right-left"></i> تحويل دين إلى محل</h3>
+    <p style="color:var(--txm);font-size:12.5px;margin-bottom:13px;line-height:1.7">ينقص هذا المبلغ من دين المسوّق «${esc(m.name)}» ويُضاف كدين على المحل لتحصّله الشركة منه مباشرة.</p>
+    ${DB.shops.length?`<div class="field"><label class="fl">اختر محلاً موجوداً</label><select id="mt_shop">${opts}</select></div>`:''}
+    <div class="field"><label class="fl">${DB.shops.length?'أو أنشئ محلاً جديداً (اتركه فارغاً لاستخدام المختار)':'اسم المحل الجديد *'}</label><input class="inp" id="mt_newshop" placeholder="اسم المحل"></div>
+    <div class="field"><label class="fl">المبلغ *</label><input class="inp" type="number" inputmode="decimal" id="mt_amt" placeholder="0"></div>
+    <div class="field"><label class="fl">التاريخ</label><input class="inp" type="date" id="mt_date" value="${todayISO()}"></div>
+    <div class="field"><label class="fl">ملاحظة (اختياري)</label><input class="inp" id="mt_note" placeholder="بيان الدين"></div>
+    <button class="btn" onclick="saveMktTransfer('${id}')"><i class="fas fa-check"></i> تنفيذ التحويل</button>
+  `);
+}
+function saveMktTransfer(id){
+  const amt=parseFloat(document.getElementById('mt_amt').value);
+  if(!(amt>0))return toast('أدخل مبلغاً صحيحاً','fa-circle-exclamation');
+  const newName=document.getElementById('mt_newshop').value.trim();
+  let shopId;
+  if(newName){const ex=DB.shops.find(s=>s.name===newName);if(ex){shopId=ex.id;}else{shopId=uid();DB.shops.push({id:shopId,name:newName,phone:'',note:''});}}
+  else{const sel=document.getElementById('mt_shop');shopId=sel?sel.value:null;}
+  if(!shopId)return toast('اختر محلاً أو أدخل اسم محل جديد','fa-circle-exclamation');
+  const m=mkt(id);const date=document.getElementById('mt_date').value||todayISO();
+  const note=document.getElementById('mt_note').value.trim();const link=uid();
+  DB.mktLedger.push({id:uid(),marketerId:id,type:'transfer',amount:amt,shopId,date,link,
+    note:note||('محوّل إلى محل'),createdAt:Date.now()});
+  DB.ledger.push({id:uid(),shopId,type:'debit',amount:amt,date,link,
+    note:note||('دين محوّل عبر المسوّق '+(m?m.name:'')),createdAt:Date.now()});
+  save();closeModal();render();toast('تم تحويل الدين إلى المحل');
+}
+function delMktLedger(id,mktId){
+  const e=DB.mktLedger.find(x=>x.id===id);
+  if(!confirm('حذف هذه الحركة؟'+(e&&e.link?' وسيُحذف الدين المقابل على المحل أيضاً.':'')))return;
+  DB.mktLedger=DB.mktLedger.filter(x=>x.id!==id);
+  if(e&&e.link)DB.ledger=DB.ledger.filter(x=>x.link!==e.link);
+  save();render();openMktStatement(mktId);toast('تم الحذف','fa-trash');
 }
 
 /* ---- Shops (with debit/credit ledger) ---- */
@@ -562,7 +655,12 @@ function saveLedgerEntry(shopId,type){
     note:document.getElementById('le_note').value.trim(),createdAt:Date.now()});
   save();closeModal();render();openLedger(shopId);toast('تم حفظ الحركة');
 }
-function delLedger(id,shopId){if(!confirm('حذف هذه الحركة؟'))return;DB.ledger=DB.ledger.filter(e=>e.id!==id);save();render();openLedger(shopId);toast('تم الحذف','fa-trash');}
+function delLedger(id,shopId){
+  const e=DB.ledger.find(x=>x.id===id);
+  if(!confirm('حذف هذه الحركة؟'+(e&&e.link?' وسيُلغى تحويل الدين من المسوّق المرتبط بها.':'')))return;
+  DB.ledger=DB.ledger.filter(x=>x.id!==id);
+  if(e&&e.link)DB.mktLedger=DB.mktLedger.filter(x=>x.link!==e.link);
+  save();render();openLedger(shopId);toast('تم الحذف','fa-trash');}
 
 /* ============ Modals ============ */
 function openModal(html){document.getElementById('sheet').innerHTML='<div class="grabber"></div>'+html;document.getElementById('modal').classList.add('on');}
@@ -771,12 +869,12 @@ function importData(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products)throw 0;
     if(!confirm('سيتم استبدال كل البيانات الحالية بالملف المستورد. متابعة؟'))return;
-    DB=Object.assign({products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:{currency:'ج.م'}},d);
+    DB=Object.assign({products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],mktLedger:[],settings:{currency:'ج.م'}},d);
     save();closeModal();render();toast('تم الاستيراد بنجاح');}catch(e){toast('ملف غير صالح','fa-circle-exclamation');}};
   r.readAsText(f);
 }
 function wipe(){if(!confirm('سيتم حذف كل المنتجات والمشتريات والتوزيعات والمسوّقين نهائياً. متأكد؟'))return;
-  localStorage.removeItem(DB_KEY);DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:{currency:'ج.م'}};
+  localStorage.removeItem(DB_KEY);DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],mktLedger:[],settings:{currency:'ج.م'}};
   save();closeModal();render();toast('تم مسح كل البيانات','fa-trash');}
 
 /* Theme */
@@ -815,7 +913,7 @@ load();
 if(localStorage.getItem('mahzani_seeded')&&!localStorage.getItem('mahzani_clean')){
   localStorage.setItem('mahzani_clean','1');
   localStorage.removeItem('mahzani_seeded');
-  DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:DB.settings||{currency:'ج.م'}};
+  DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],mktLedger:[],settings:DB.settings||{currency:'ج.م'}};
   save();
 }
 /* Migrate old single-item purchases to the multi-item invoice format */
