@@ -109,9 +109,9 @@ header .sp{margin-inline-start:auto;}
   background:var(--bg1);border:1px solid var(--bdr2);border-radius:22px;padding:9px 4px;
   box-shadow:0 12px 34px rgba(0,0,0,.5);}
 .bnav-item{flex:1;-webkit-appearance:none;appearance:none;background:transparent;border:none;color:var(--txm);
-  cursor:pointer;padding:6px 2px;border-radius:14px;
-  display:flex;flex-direction:column;align-items:center;gap:3px;font-family:inherit;font-size:10.5px;font-weight:700;transition:.2s;}
-.bnav-item i{font-size:18px;}
+  cursor:pointer;padding:6px 1px;border-radius:12px;min-width:0;
+  display:flex;flex-direction:column;align-items:center;gap:3px;font-family:inherit;font-size:9.5px;font-weight:700;transition:.2s;white-space:nowrap;}
+.bnav-item i{font-size:17px;}
 .bnav-item.on{color:var(--g);background:rgba(22,163,74,.12);}
 
 /* Inputs / Modal */
@@ -214,6 +214,12 @@ label.fl{display:block;font-size:12px;font-weight:800;color:var(--txs);margin:0 
     <div class="title"><i class="fas fa-users"></i> المسوقون</div>
     <div id="mktList"></div>
   </section>
+
+  <!-- ===== Shops ===== -->
+  <section id="v-shops" class="view">
+    <div class="title"><i class="fas fa-store"></i> المحلات</div>
+    <div id="shopList"></div>
+  </section>
 </div>
 
 <button class="fab" id="fab" onclick="fabAction()"><i class="fas fa-plus"></i></button>
@@ -225,6 +231,7 @@ label.fl{display:block;font-size:12px;font-weight:800;color:var(--txs);margin:0 
     <button class="bnav-item" data-t="buy" onclick="go('buy')"><i class="fas fa-industry"></i>الشراء</button>
     <button class="bnav-item" data-t="dist" onclick="go('dist')"><i class="fas fa-truck"></i>التوزيع</button>
     <button class="bnav-item" data-t="marketers" onclick="go('marketers')"><i class="fas fa-users"></i>المسوقون</button>
+    <button class="bnav-item" data-t="shops" onclick="go('shops')"><i class="fas fa-store"></i>المحلات</button>
   </div>
 </nav>
 
@@ -243,7 +250,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const todayISO=()=>new Date().toISOString().slice(0,10);
 const fmtDate=d=>{try{return new Date(d).toLocaleDateString('ar-EG',{day:'numeric',month:'short',year:'numeric'});}catch(e){return d;}};
 
-let DB={products:[],purchases:[],distributions:[],marketers:[],settings:{currency:'ج.م'}};
+let DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:{currency:'ج.م'}};
 function load(){try{const s=localStorage.getItem(DB_KEY);if(s)DB=Object.assign(DB,JSON.parse(s));}catch(e){}}
 function save(){localStorage.setItem(DB_KEY,JSON.stringify(DB));}
 const CUR=()=>DB.settings.currency||'ج.م';
@@ -259,6 +266,8 @@ function stockOf(id){let s=0;
   return s;}
 function avatarColor(str){const c=['b-g','b-b','b-a','b-p','b-t','b-r'];let h=0;for(const ch of String(str))h=ch.charCodeAt(0)+((h<<5)-h);return c[Math.abs(h)%c.length];}
 function marketerOwed(id){let owed=0;DB.distributions.forEach(d=>{if(d.marketerId===id){owed+=d.total-(d.paid||0);}});return owed;}
+const shop=id=>DB.shops.find(s=>s.id===id);
+function shopBalance(id){let b=0;DB.ledger.forEach(e=>{if(e.shopId===id)b+=(e.type==='debit'?e.amount:-e.amount);});return b;}
 
 /* ============ Navigation ============ */
 let cur='home';
@@ -276,6 +285,7 @@ function fabAction(){
   else if(cur==='buy')openPurchase();
   else if(cur==='dist')openDist();
   else if(cur==='marketers')openMarketer();
+  else if(cur==='shops')openShop();
 }
 
 /* ============ Render dispatch ============ */
@@ -285,6 +295,7 @@ function render(){
   if(cur==='buy')renderBuy();
   if(cur==='dist')renderDist();
   if(cur==='marketers')renderMarketers();
+  if(cur==='shops')renderShops();
 }
 
 /* ---- Home ---- */
@@ -296,6 +307,7 @@ function renderHome(){
   let realized=0,totalOwed=0;
   DB.distributions.forEach(d=>{d.items.forEach(it=>{const p=prod(it.productId);if(p)realized+=(it.price-(p.cost||0))*it.qty;});});
   DB.marketers.forEach(m=>totalOwed+=marketerOwed(m.id));
+  let shopsOwed=0;DB.shops.forEach(s=>{const b=shopBalance(s.id);if(b>0)shopsOwed+=b;});
   const c=CUR();
   document.getElementById('homeStats').innerHTML=`
     ${stat('b-g','fa-coins',money(stockCostVal)+' '+c,'قيمة المخزون (تكلفة)')}
@@ -303,7 +315,7 @@ function renderHome(){
     ${stat('b-p','fa-arrow-trend-up',money(expProfit)+' '+c,'ربح متوقع (لو وُزّع الكل)')}
     ${stat('b-t','fa-hand-holding-dollar',money(realized)+' '+c,'ربح محقق (موزّع)')}
     ${stat('b-a','fa-file-invoice-dollar',money(totalOwed)+' '+c,'مستحقات على المسوقين')}
-    ${stat('b-r','fa-boxes-stacked',money(nProducts),'عدد المنتجات')}
+    ${stat('b-r','fa-store',money(shopsOwed)+' '+c,'مستحقات على المحلات')}
   `;
   // low stock
   const low=DB.products.filter(p=>stockOf(p.id)<=(p.min||0)).sort((a,b)=>stockOf(a.id)-stockOf(b.id));
@@ -372,7 +384,7 @@ function renderProducts(){
     </div>`;}).join('');
 }
 function delProduct(id){
-  const used=DB.purchases.some(p=>p.productId===id)||DB.distributions.some(d=>d.items.some(i=>i.productId===id));
+  const used=DB.purchases.some(p=>(p.items||[]).some(i=>i.productId===id))||DB.distributions.some(d=>d.items.some(i=>i.productId===id));
   if(used){if(!confirm('هذا المنتج مرتبط بحركات مشتريات/توزيع. حذفه سيبقي الحركات لكن قد تظهر ناقصة. متابعة الحذف؟'))return;}
   else if(!confirm('حذف هذا المنتج؟'))return;
   DB.products=DB.products.filter(p=>p.id!==id);save();render();toast('تم حذف المنتج','fa-trash');
@@ -459,6 +471,98 @@ function delMarketer(id){
   if(!confirm('حذف هذا المسوّق؟'))return;
   DB.marketers=DB.marketers.filter(m=>m.id!==id);save();render();toast('تم حذف المسوّق','fa-trash');
 }
+
+/* ---- Shops (with debit/credit ledger) ---- */
+function renderShops(){
+  const el=document.getElementById('shopList');
+  if(!DB.shops.length){el.innerHTML=empty('fa-store','لا محلات','أضف محلاً بالزر +');return;}
+  const c=CUR();
+  el.innerHTML=DB.shops.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(s=>{
+    const bal=shopBalance(s.id);
+    const n=DB.ledger.filter(e=>e.shopId===s.id).length;
+    return `<div class="card"><div class="row">
+      <div class="avatar ${avatarColor(s.name)}">${esc(s.name[0]||'؟')}</div>
+      <div class="grow"><div class="nm">${esc(s.name)}</div>
+        <div class="meta">${s.phone?('<i class="fas fa-phone" style="font-size:10px"></i> '+esc(s.phone)+' • '):''}${n} حركة</div></div>
+      <div class="miniact">
+        ${s.phone?`<button onclick="location.href='tel:${esc(s.phone)}'"><i class="fas fa-phone"></i></button>`:''}
+        <button onclick="openShop('${s.id}')"><i class="fas fa-pen"></i></button>
+        <button class="del" onclick="delShop('${s.id}')"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>
+    <div class="hr"></div>
+    <div class="kv big"><span class="k">${bal>=0?'المطلوب من المحل':'له عندنا (رصيد دائن)'}</span><span class="v" style="color:${bal>0?'var(--amber)':'var(--neon)'}">${money(Math.abs(bal))} ${c}</span></div>
+    <button class="btn sec sm" style="width:100%;margin-top:11px" onclick="openLedger('${s.id}')"><i class="fas fa-file-invoice"></i> كشف الحساب</button>
+    </div>`;}).join('');
+}
+function openShop(id){
+  const s=id?shop(id):{};
+  openModal(`
+    <h3><i class="fas fa-store"></i> ${id?'تعديل محل':'محل جديد'}</h3>
+    <div class="field"><label class="fl">اسم المحل *</label><input class="inp" id="sh_name" value="${esc(s.name||'')}" placeholder="اسم المحل"></div>
+    <div class="field"><label class="fl">الهاتف</label><input class="inp" type="tel" id="sh_phone" value="${esc(s.phone||'')}" placeholder="0xxxxxxxxx"></div>
+    <div class="field"><label class="fl">المنطقة / ملاحظة</label><input class="inp" id="sh_note" value="${esc(s.note||'')}" placeholder="اختياري"></div>
+    ${!id?'<div class="field"><label class="fl">رصيد افتتاحي (دين سابق على المحل)</label><input class="inp" type="number" inputmode="decimal" id="sh_open" placeholder="0"></div>':''}
+    <button class="btn" onclick="saveShop('${id||''}')"><i class="fas fa-check"></i> حفظ</button>
+  `);
+}
+function saveShop(id){
+  const name=document.getElementById('sh_name').value.trim();
+  if(!name)return toast('أدخل اسم المحل','fa-circle-exclamation');
+  const data={name,phone:document.getElementById('sh_phone').value.trim(),note:document.getElementById('sh_note').value.trim()};
+  if(id){Object.assign(shop(id),data);}
+  else{const sid=uid();DB.shops.push({id:sid,...data});
+    const op=parseFloat(document.getElementById('sh_open').value)||0;
+    if(op>0)DB.ledger.push({id:uid(),shopId:sid,type:'debit',amount:op,date:todayISO(),note:'رصيد افتتاحي',createdAt:Date.now()});}
+  save();closeModal();render();toast(id?'تم التحديث':'تمت الإضافة');
+}
+function delShop(id){
+  if(DB.ledger.some(e=>e.shopId===id)){if(!confirm('هذا المحل له حركات في كشف الحساب. حذفه سيحذف كل حركاته. متابعة؟'))return;
+    DB.ledger=DB.ledger.filter(e=>e.shopId!==id);}
+  else if(!confirm('حذف هذا المحل؟'))return;
+  DB.shops=DB.shops.filter(s=>s.id!==id);save();render();toast('تم حذف المحل','fa-trash');
+}
+function openLedger(id){
+  const s=shop(id);if(!s)return;const c=CUR();
+  const entries=DB.ledger.filter(e=>e.shopId===id).slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  let run=0;const rows=entries.map(e=>{run+=(e.type==='debit'?e.amount:-e.amount);return{e,run};}).reverse();
+  const bal=shopBalance(id);
+  const list=rows.length?rows.map(r=>{const e=r.e;const deb=e.type==='debit';
+    return `<div class="lineitem"><div class="row">
+      <div class="grow"><div class="nm" style="font-size:13px">${deb?'دين (مدين)':'دفعة (دائن)'}${e.note?(' — '+esc(e.note)):''}</div>
+        <div class="meta">${fmtDate(e.date)} • الرصيد: ${money(r.run)} ${c}</div></div>
+      <span class="pill ${deb?'stock-out':'stock-ok'}">${deb?'+':'−'}${money(e.amount)}</span>
+      <button class="del" style="width:32px;height:32px;border-radius:8px;border:1px solid var(--bdr);background:var(--bg1);color:var(--red);cursor:pointer;margin-inline-start:6px" onclick="delLedger('${e.id}','${id}')"><i class="fas fa-trash"></i></button>
+    </div></div>`;}).join(''):`<div class="empty" style="padding:22px"><i class="fas fa-inbox"></i><p>لا حركات بعد</p></div>`;
+  openModal(`
+    <h3><i class="fas fa-file-invoice"></i> كشف حساب: ${esc(s.name)}</h3>
+    <div class="card" style="background:var(--bg2)"><div class="kv big"><span class="k">${bal>=0?'المطلوب من المحل':'له عندنا (رصيد دائن)'}</span><span class="v" style="color:${bal>0?'var(--amber)':'var(--neon)'}">${money(Math.abs(bal))} ${c}</span></div></div>
+    <div class="grid2" style="margin:12px 0">
+      <button class="btn dng" onclick="openLedgerEntry('${id}','debit')"><i class="fas fa-plus"></i> دين جديد</button>
+      <button class="btn" onclick="openLedgerEntry('${id}','credit')"><i class="fas fa-money-bill-wave"></i> تسجيل دفعة</button>
+    </div>
+    <label class="fl">الحركات (الأحدث أولاً)</label>
+    ${list}
+  `);
+}
+function openLedgerEntry(shopId,type){
+  const deb=type==='debit';
+  openModal(`
+    <h3><i class="fas ${deb?'fa-arrow-trend-up':'fa-money-bill-wave'}"></i> ${deb?'دين على المحل (مدين)':'دفعة من المحل (دائن)'}</h3>
+    <div class="field"><label class="fl">المبلغ *</label><input class="inp" type="number" inputmode="decimal" id="le_amt" placeholder="0"></div>
+    <div class="field"><label class="fl">التاريخ</label><input class="inp" type="date" id="le_date" value="${todayISO()}"></div>
+    <div class="field"><label class="fl">ملاحظة / بيان (اختياري)</label><input class="inp" id="le_note" placeholder="${deb?'بضاعة، فاتورة…':'نقداً، تحويل…'}"></div>
+    <button class="btn" onclick="saveLedgerEntry('${shopId}','${type}')"><i class="fas fa-check"></i> حفظ الحركة</button>
+  `);
+}
+function saveLedgerEntry(shopId,type){
+  const amt=parseFloat(document.getElementById('le_amt').value);
+  if(!(amt>0))return toast('أدخل مبلغاً صحيحاً','fa-circle-exclamation');
+  DB.ledger.push({id:uid(),shopId,type,amount:amt,date:document.getElementById('le_date').value||todayISO(),
+    note:document.getElementById('le_note').value.trim(),createdAt:Date.now()});
+  save();closeModal();render();openLedger(shopId);toast('تم حفظ الحركة');
+}
+function delLedger(id,shopId){if(!confirm('حذف هذه الحركة؟'))return;DB.ledger=DB.ledger.filter(e=>e.id!==id);save();render();openLedger(shopId);toast('تم الحذف','fa-trash');}
 
 /* ============ Modals ============ */
 function openModal(html){document.getElementById('sheet').innerHTML='<div class="grabber"></div>'+html;document.getElementById('modal').classList.add('on');}
@@ -667,12 +771,12 @@ function importData(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products)throw 0;
     if(!confirm('سيتم استبدال كل البيانات الحالية بالملف المستورد. متابعة؟'))return;
-    DB=Object.assign({products:[],purchases:[],distributions:[],marketers:[],settings:{currency:'ج.م'}},d);
+    DB=Object.assign({products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:{currency:'ج.م'}},d);
     save();closeModal();render();toast('تم الاستيراد بنجاح');}catch(e){toast('ملف غير صالح','fa-circle-exclamation');}};
   r.readAsText(f);
 }
 function wipe(){if(!confirm('سيتم حذف كل المنتجات والمشتريات والتوزيعات والمسوّقين نهائياً. متأكد؟'))return;
-  localStorage.removeItem(DB_KEY);DB={products:[],purchases:[],distributions:[],marketers:[],settings:{currency:'ج.م'}};
+  localStorage.removeItem(DB_KEY);DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:{currency:'ج.م'}};
   save();closeModal();render();toast('تم مسح كل البيانات','fa-trash');}
 
 /* Theme */
@@ -711,7 +815,7 @@ load();
 if(localStorage.getItem('mahzani_seeded')&&!localStorage.getItem('mahzani_clean')){
   localStorage.setItem('mahzani_clean','1');
   localStorage.removeItem('mahzani_seeded');
-  DB={products:[],purchases:[],distributions:[],marketers:[],settings:DB.settings||{currency:'ج.م'}};
+  DB={products:[],purchases:[],distributions:[],marketers:[],shops:[],ledger:[],settings:DB.settings||{currency:'ج.م'}};
   save();
 }
 /* Migrate old single-item purchases to the multi-item invoice format */
